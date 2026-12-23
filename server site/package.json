@@ -1,0 +1,23 @@
+{
+  "name": "bechedaw-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "check": "node --check index.js && node --check src/config.js && node --check src/db.js && node --check src/helpers.js && node --check src/auth.js && node --check src/validate.js && node --check src/market.js && node --check src/routes/listings.js && node --check src/routes/orders.js && node --check src/routes/users.js && node --check src/routes/upload.js && node --check src/routes/categories.js && node --check src/routes/reviews.js && node --check src/routes/payments.js && node --check src/routes/admin.js && node --check src/routes/ai.js && node --check src/routes/notifications.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jose": "^6.3.1",
+    "mongodb": "^7.10.1",
+    "multer": "^2.5.0",
+    "stripe": "^23.4.0"
+  }
+}
