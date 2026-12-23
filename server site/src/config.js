@@ -31,8 +31,9 @@ const nodeEnv = process.env.NODE_ENV || "development";
 const envPort = Number(process.env.PORT || 8000);
 const isLocalOrigin = (o) => { try { const h = new URL(o).hostname; return h === "localhost" || h === "127.0.0.1"; } catch { return false; } };
 // In production a stray localhost entry (e.g. CLIENT_URL left over from local
-// .env) must never widen the CORS allowlist — drop local origins entirely.
-const prodCorsOrigins = nodeEnv === "production" ? frontendOrigins.filter((o) => !isLocalOrigin(o)) : frontendOrigins;
+// .env) must never widen the CORS allowlist — drop local origins, except the
+// exact http://localhost:3000 dev origin (re-added in corsOrigins below).
+const prodCorsOrigins = nodeEnv === "production" ? frontendOrigins.filter((o) => !isLocalOrigin(o) || o === "http://localhost:3000") : frontendOrigins;
 
 export const config = {
   port: Number.isFinite(envPort) && envPort > 0 ? envPort : 8000,
@@ -41,7 +42,9 @@ export const config = {
   mongoDb: dbName,
   dbName,
   frontendUrl: frontendOrigins[0] || "http://localhost:3000",
-  corsOrigins: prodCorsOrigins.length ? prodCorsOrigins : (nodeEnv === "production" ? [] : ["http://localhost:3000"]),
+  // The exact local-dev origin is always allowed so a locally running
+  // frontend can call the deployed API; other origins come from env above.
+  corsOrigins: [...new Set([...prodCorsOrigins, "http://localhost:3000"])],
   authIssuer: (process.env.AUTH_ISSUER || "").trim(),
   authAudience: authAudiences[0] || "",
   authAudiences,

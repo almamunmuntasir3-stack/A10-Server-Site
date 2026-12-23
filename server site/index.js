@@ -46,8 +46,9 @@ app.use((req, res, next) => {
 
 /**
  * CORS allowlist (no wildcard — auth uses Bearer tokens, credentials stay off):
- * exact origins from FRONTEND_URL/CLIENT_URL, any localhost origin outside
- * production, and https://*.vercel.app (Vercel preview deployments).
+ * exact origins from FRONTEND_URL/CLIENT_URL (includes the production
+ * frontend origin), http://localhost:3000 always, any other localhost
+ * origin outside production, and https://*.vercel.app (Vercel previews).
  * Requests without an Origin header (curl, health checks, Stripe) pass through.
  */
 function corsOrigin(origin, callback) {
