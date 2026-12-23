@@ -7,7 +7,9 @@ const r = Router();
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  // Vercel Functions reject request bodies over 4.5MB before the app runs,
+  // so cap the file at 4MB (plus multipart overhead stays under the limit).
+  limits: { fileSize: 4 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (!ALLOWED.has(file.mimetype)) return cb(Object.assign(new Error("Invalid image type. Use JPG, PNG, WEBP or GIF"), { status: 400 }));
     cb(null, true);
@@ -62,7 +64,7 @@ async function handleUpload(req, res, next) {
 r.post("/image", rateLimit, (req, res, next) => {
   upload.single("image")(req, res, (err) => {
     if (err) {
-      const msg = err.code === "LIMIT_FILE_SIZE" ? "Image must be under 5MB" : err.message;
+      const msg = err.code === "LIMIT_FILE_SIZE" ? "Image must be under 4MB" : err.message;
       return fail(res, err.status || 400, msg);
     }
     handleUpload(req, res, next);
