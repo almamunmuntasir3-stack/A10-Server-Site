@@ -2,16 +2,15 @@
 
 ## Layout (read first — the obvious guess is wrong)
 
-- The real app is `server site/` (quote the path, it contains a space). The repo root is only a wrapper.
-- Two nested git repos: outer `master` tracks **only** `server site/` as a gitlink (mode `160000`, no `.gitmodules`, no remote); the inner repo (`main` → `origin/A09-SERVER-SITE`) holds all code and commits. Commit app changes inside `server site/`, then update the gitlink in the outer repo if needed.
-- Run `git status` in **both** repos before editing — uncommitted work has been present in both. Do not clean it up blindly.
-- Root `package.json` (mongodb only, no scripts) + root `node_modules/` are stray/untracked. Never install or run anything at the root.
-- Both root and `server site/` contain `.vercel/project.json` linking to the **same** Vercel project. `server site/vercel.json` routes all paths to `index.js` (`@vercel/node`); the Vercel Root Directory must be `server site/` — confirm in the dashboard before deploying.
-- Stale Next.js leftovers in `server site/`: its `AGENTS.md` agent blocks, `.next/`, and the Next-template `.gitignore`. The app was converted from Create Next App to Express; `next` is not a dependency and not installed. Ignore those blocks; do not run `next dev`/`next build`.
+- The real app is `server-site/`. The repo root is only a wrapper (no root `package.json`, `index.js`, or `vercel.json`).
+- One git repo (`main` → `origin/main`): it tracks the root wrapper files plus the whole `server-site/` app. Commit app changes inside `server-site/` and push `main`.
+- Never install or run anything at the root.
+- `server-site/` contains `.vercel/project.json` linking to the Vercel project (`notunbazar-server`). `server-site/vercel.json` sets `"framework": "express"`, so Vercel detects `index.js` at the build root and routes all paths to the exported app. The Vercel project's Root Directory must be `server-site`: the repo-root default `"."` has no entrypoint (builds crashed with `Cannot read properties of undefined (reading 'fsPath')`), and the former name `server site/` contained a space, which Vercel rejects in Serverless Function names.
+- Stale Next.js leftovers in `server-site/`: its `AGENTS.md` agent blocks, `.next/`, and the Next-template `.gitignore`. The app was converted from Create Next App to Express; `next` is not a dependency and not installed. Ignore those blocks; do not run `next dev`/`next build`.
 
 ## Commands
 
-All commands run from `server site/` (dotenv loads `.env` relative to cwd — `src/config.js:2`):
+All commands run from `server-site/` (dotenv loads `.env` relative to cwd — `src/config.js:2`):
 
 ```sh
 npm install
@@ -25,7 +24,7 @@ npm run check  # node --check on every source file
 
 ## Environment
 
-- Copy `server site/.env.example` → `server site/.env`. Defaults: `PORT=8000`, DB `pizzahub` (via **`DB_NAME`**; legacy `MONGODB_DATABASE` still read as fallback), frontend `http://localhost:3000`, auth algorithms `EdDSA,RS256,ES256`, no default audience/issuer enforcement (`src/config.js`).
+- Copy `server-site/.env.example` → `server-site/.env`. Defaults: `PORT=8000`, DB `pizzahub` (via **`DB_NAME`**; legacy `MONGODB_DATABASE` still read as fallback), frontend `http://localhost:3000`, auth algorithms `EdDSA,RS256,ES256`, no default audience/issuer enforcement (`src/config.js`).
 - CORS allowlist comes from comma-separated **`FRONTEND_URL`** (first entry also drives Stripe redirects). `CLIENT_URL` is accepted as an alias and appended if not already listed. Localhost (any port, non-production) and `https://*.vercel.app` previews are also allowed; there is no wildcard.
 - If `STRIPE_PRICE_ID` is unset, checkout fails with a clear 500 — there is intentionally no hardcoded price fallback.
 - Never print or commit `.env` values (MongoDB URI, Stripe keys, ImgBB key).
@@ -33,7 +32,7 @@ npm run check  # node --check on every source file
 
 ## Architecture
 
-- Entry: `server site/index.js` — Express 5, ESM (`"type": "module"`). `start()` (DB ping → indexes → `listen()`) runs **only** when executed directly and not on Vercel (`VERCEL` env); importing `app` is side-effect-free for serverless/test harnesses, and handlers connect lazily via `getDb()`. Note: on Vercel, `ensureIndexes` does not auto-run at boot.
+- Entry: `server-site/index.js` — Express 5, ESM (`"type": "module"`). `start()` (DB ping → indexes → `listen()`) runs **only** when executed directly and not on Vercel (`VERCEL` env); importing `app` is side-effect-free for serverless/test harnesses, and handlers connect lazily via `getDb()`. Note: on Vercel, `ensureIndexes` does not auto-run at boot.
 - Mounts: `/api/products`, `/api/orders`, `/api/users`, `/api/upload`, `/api/stripe`, plus `/` and `/api/health`.
 - `src/db.js` — one process-wide `MongoClient` promise (`maxPoolSize: 10`, DB name from `DB_NAME`); created once, closed only on graceful shutdown. Never close it per-request (that caused `MongoTopologyClosedError` historically). `ensureIndexes` uses `Promise.allSettled` and now logs rejected jobs.
 - `src/auth.js` — verifies Bearer JWTs issued by a separate Next.js/Better Auth frontend (not in this repo) via cached remote JWKS resolvers; Express holds no auth secret. JWKS URL comes from `AUTH_JWKS_URL` if set, otherwise derived per frontend origin trying `/.well-known/jwks.json` then `/api/auth/jwks` (working endpoint is cached). `iss`/`aud` are enforced **only** if `AUTH_ISSUER`/`AUTH_AUDIENCE` are explicitly set — Better Auth tokens have no `aud` by default, and a hardcoded audience default previously rejected valid tokens. Misconfiguration/unreachable JWKS returns 500/503 (fail-closed, distinct from 401 invalid/expired). Trusted identity is `req.dbUser`, loaded from the **`user`** collection (singular, Better Auth convention — not `users`); `sub` maps via ObjectId-or-string fallback. Roles: `user` | `vendor` | `admin`.
