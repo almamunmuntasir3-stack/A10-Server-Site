@@ -45,3 +45,4 @@ next-env.d.ts
 
 # Local-only DNS workaround for this machine (never deploy/commit)
 dns-preload.cjs
+.env*

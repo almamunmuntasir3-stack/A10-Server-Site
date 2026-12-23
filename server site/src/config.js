@@ -9,7 +9,7 @@ function parseOrigins(...values) {
 }
 
 const frontendOrigins = parseOrigins(process.env.FRONTEND_URL, process.env.CLIENT_URL);
-const dbName = (process.env.DB_NAME || process.env.MONGODB_DATABASE || "bechedaw").trim();
+const dbName = (process.env.DB_NAME || process.env.MONGODB_DATABASE || "NotunBazar").trim();
 
 const authJwtAlgorithms = (process.env.AUTH_JWT_ALGORITHM || "EdDSA,RS256,ES256")
   .split(",")

@@ -115,6 +115,20 @@ app.post(
 // JSON middleware
 app.use(express.json({ limit: "1mb" }));
 
+// Connect to MongoDB (reused process-wide singleton) before handling API
+// requests, and fail fast with a clear 503 if the database is unreachable
+// instead of letting handlers surface a masked 500. The Stripe webhook
+// above keeps its own lazy getDb() (it is registered before express.json()).
+app.use("/api", async (req, res, next) => {
+  try {
+    await getDb();
+    next();
+  } catch (error) {
+    console.error("[db] connection failed:", error.message);
+    res.status(503).json({ success: false, message: "Database connection failed" });
+  }
+});
+
 // API routes
 app.use("/api/listings", listingsRouter);
 app.use("/api/orders", ordersRouter);
